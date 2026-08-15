@@ -67,6 +67,15 @@
             margin-top: 30px; max-width: 600px;
             box-shadow: 0 0 50px rgba(180, 40, 80, 0.35); /* Glow for the letter */
         }
+        
+        /* Typewriter caret */
+        .caret {
+            display: inline-block; width: 2px; height: 1.25em;
+            background: #f2d9b0; margin-left: 2px; vertical-align: text-bottom;
+            animation: caret-blink 0.9s step-end infinite;
+        }
+        .caret.done { animation: none; opacity: 0; }
+        @keyframes caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
     </style>
 </head>
 <body>
@@ -85,7 +94,7 @@
         <div id="phase-3" class="hidden">
             <h1>Happy Birthday</h1>
             <div class="letter-box">
-                <p id="love-letter" style="font-size: 1.4rem; text-align: left; margin: 0; white-space: pre-line; color: #e6d6ca;"></p>
+                <p id="love-letter" style="font-size: 1.4rem; text-align: left; margin: 0; white-space: pre-line; color: #e6d6ca;"><span id="letter-text"></span><span id="caret" class="caret"></span></p>
             </div>
         </div>
     </div>
@@ -166,8 +175,45 @@
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        const material = new THREE.PointsMaterial({ size: 3, map: particleTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        const galaxy = new THREE.Points(geometry, material);
+        // Custom shader: per-star twinkle + soft distance fade (replaces the fog)
+        const galaxyMat = new THREE.ShaderMaterial({
+            uniforms: {
+                uTime: { value: 0 },
+                uTexture: { value: particleTexture }
+            },
+            vertexShader: `
+                attribute vec3 color;
+                uniform float uTime;
+                varying vec3 vColor;
+                varying float vTwinkle;
+                void main() {
+                    vColor = color;
+                    // Each star twinkles on its own rhythm
+                    float phase = position.x * 0.7 + position.y * 1.1 + position.z * 0.5;
+                    vTwinkle = 0.6 + 0.4 * sin(uTime * 2.0 + phase);
+                    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                    gl_PointSize = 3.0 * (320.0 / -mvPosition.z);
+                    // Soft distance fade, mimicking the old FogExp2
+                    float depth = -mvPosition.z;
+                    float fogF = 1.0 - exp(-0.00000225 * depth * depth);
+                    vColor *= (1.0 - fogF);
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D uTexture;
+                varying vec3 vColor;
+                varying float vTwinkle;
+                void main() {
+                    vec4 tex = texture2D(uTexture, gl_PointCoord);
+                    gl_FragColor = vec4(vColor * tex.rgb * vTwinkle, 1.0);
+                }
+            `,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const galaxy = new THREE.Points(geometry, galaxyMat);
         scene.add(galaxy);
 
         // --- THE GOLDEN STAR ---
@@ -191,6 +237,87 @@
         scene.add(trail);
         let trailIdx = 0;
 
+        // --- GOLDEN IGNITE BURST (when the golden star wakes up) ---
+        const burstCount = 300;
+        const burstGeo = new THREE.BufferGeometry();
+        const burstPos = new Float32Array(burstCount * 3);
+        const burstVel = new Float32Array(burstCount * 3);
+        const burstCol = new Float32Array(burstCount * 3);
+        const burstBase = new Float32Array(burstCount * 3);
+        for (let i = 0; i < burstCount; i++) {
+            burstPos[i*3+2] = 1000; // Hidden initially
+            const c = new THREE.Color(0xd4a017).lerp(new THREE.Color(0xffc9a8), Math.random());
+            burstBase[i*3] = c.r; burstBase[i*3+1] = c.g; burstBase[i*3+2] = c.b;
+        }
+        burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+        burstGeo.setAttribute('color', new THREE.BufferAttribute(burstCol, 3));
+        const burstMat = new THREE.PointsMaterial({ size: 5, map: particleTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        const burst = new THREE.Points(burstGeo, burstMat);
+        burst.visible = false;
+        scene.add(burst);
+        let burstActive = false;
+        let burstAge = 0;
+        const burstLifetime = 2.2;
+
+        function igniteStarBurst() {
+            burstActive = true;
+            burstAge = 0;
+            burst.visible = true;
+            for (let i = 0; i < burstCount; i++) {
+                burstPos[i*3] = 0; burstPos[i*3+1] = 0; burstPos[i*3+2] = 0;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const speed = 20 + Math.random() * 70;
+                burstVel[i*3] = Math.sin(phi) * Math.cos(theta) * speed;
+                burstVel[i*3+1] = Math.sin(phi) * Math.sin(theta) * speed;
+                burstVel[i*3+2] = Math.cos(phi) * speed;
+                burstCol[i*3] = burstBase[i*3]; burstCol[i*3+1] = burstBase[i*3+1]; burstCol[i*3+2] = burstBase[i*3+2];
+            }
+            burstGeo.attributes.position.needsUpdate = true;
+            burstGeo.attributes.color.needsUpdate = true;
+        }
+
+        // --- FINALE SPARKLE SHOWER (golden sparks rain after the letter) ---
+        const showerCount = 400;
+        const showerGeo = new THREE.BufferGeometry();
+        const showerPos = new Float32Array(showerCount * 3);
+        const showerVel = new Float32Array(showerCount * 3);
+        const showerCol = new Float32Array(showerCount * 3);
+        const showerBase = new Float32Array(showerCount * 3);
+        const showerLife = new Float32Array(showerCount);
+        for (let i = 0; i < showerCount; i++) {
+            showerPos[i*3+2] = 1000;
+            showerLife[i] = 0;
+            const c = new THREE.Color(0xd4a017).lerp(new THREE.Color(0xffc9a8), Math.random());
+            showerBase[i*3] = c.r; showerBase[i*3+1] = c.g; showerBase[i*3+2] = c.b;
+        }
+        showerGeo.setAttribute('position', new THREE.BufferAttribute(showerPos, 3));
+        showerGeo.setAttribute('color', new THREE.BufferAttribute(showerCol, 3));
+        const showerMat = new THREE.PointsMaterial({ size: 4, map: particleTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        const shower = new THREE.Points(showerGeo, showerMat);
+        shower.visible = false;
+        scene.add(shower);
+        let showerActive = false;
+
+        function startSparkleShower() {
+            showerActive = true;
+            shower.visible = true;
+            for (let i = 0; i < showerCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 30 + Math.random() * 190;
+                showerPos[i*3] = Math.cos(angle) * dist;
+                showerPos[i*3+1] = 230 + Math.random() * 120;
+                showerPos[i*3+2] = (Math.random() - 0.5) * 120;
+                showerVel[i*3] = (Math.random() - 0.5) * 30;
+                showerVel[i*3+1] = -(25 + Math.random() * 55);
+                showerVel[i*3+2] = (Math.random() - 0.5) * 10;
+                showerLife[i] = 2.5 + Math.random() * 2.5;
+                showerCol[i*3] = showerBase[i*3]; showerCol[i*3+1] = showerBase[i*3+1]; showerCol[i*3+2] = showerBase[i*3+2];
+            }
+            showerGeo.attributes.position.needsUpdate = true;
+            showerGeo.attributes.color.needsUpdate = true;
+        }
+
         // --- STATE MACHINE ---
         let phase = 1;
         let touchCount = 0;
@@ -202,6 +329,67 @@
         function animate() {
             const t = clock.getElapsedTime();
             const delta = clock.getDelta();
+
+            // Twinkle the stars & drift the camera so the universe feels alive
+            galaxyMat.uniforms.uTime.value = t;
+            if (phase === 3) {
+                // Slow cinematic push toward the heart
+                camera.position.z += (215 - camera.position.z) * 0.008;
+                camera.position.x += (0 - camera.position.x) * 0.02;
+                camera.position.y += (0 - camera.position.y) * 0.02;
+            } else {
+                // Gentle drift while exploring the galaxy
+                camera.position.x = Math.sin(t * 0.12) * 45;
+                camera.position.y = Math.cos(t * 0.09) * 35;
+                camera.position.z = 300;
+            }
+            camera.lookAt(0, 0, 0);
+
+            // Golden ignite burst (expands & fades over ~2s)
+            if (burstActive) {
+                burstAge += delta;
+                burstMat.opacity = Math.max(0, 1 - burstAge / burstLifetime);
+                for (let i = 0; i < burstCount; i++) {
+                    burstPos[i*3] += burstVel[i*3] * delta;
+                    burstPos[i*3+1] += burstVel[i*3+1] * delta;
+                    burstPos[i*3+2] += burstVel[i*3+2] * delta;
+                    const k = Math.max(0, 1 - burstAge / burstLifetime);
+                    burstCol[i*3] = burstBase[i*3] * k;
+                    burstCol[i*3+1] = burstBase[i*3+1] * k;
+                    burstCol[i*3+2] = burstBase[i*3+2] * k;
+                }
+                burstGeo.attributes.position.needsUpdate = true;
+                burstGeo.attributes.color.needsUpdate = true;
+                if (burstAge >= burstLifetime) {
+                    burstActive = false;
+                    burst.visible = false;
+                }
+            }
+
+            // Finale: golden sparks raining over the letter
+            if (showerActive) {
+                let alive = 0;
+                for (let i = 0; i < showerCount; i++) {
+                    if (showerLife[i] <= 0) continue;
+                    alive++;
+                    showerLife[i] -= delta;
+                    showerVel[i*3] += Math.sin(t * 1.8 + i) * 14 * delta;
+                    showerPos[i*3] += showerVel[i*3] * delta;
+                    showerPos[i*3+1] += showerVel[i*3+1] * delta;
+                    showerPos[i*3+2] += showerVel[i*3+2] * delta;
+                    const k = Math.max(0, Math.min(1, showerLife[i] / 1.2));
+                    showerCol[i*3] = showerBase[i*3] * k;
+                    showerCol[i*3+1] = showerBase[i*3+1] * k;
+                    showerCol[i*3+2] = showerBase[i*3+2] * k;
+                    if (showerPos[i*3+1] < -280 || showerLife[i] <= 0) showerLife[i] = 0;
+                }
+                showerGeo.attributes.position.needsUpdate = true;
+                showerGeo.attributes.color.needsUpdate = true;
+                if (alive === 0) {
+                    showerActive = false;
+                    shower.visible = false;
+                }
+            }
 
             if (phase === 1) {
                 galaxy.rotation.y = t * 0.02;
@@ -266,6 +454,7 @@
             touchCount++;
             if (touchCount > 15 && phase === 1) {
                 phase = 2;
+                igniteStarBurst();
                 document.getElementById('phase-1').classList.remove('visible');
                 document.getElementById('phase-1').classList.add('hidden');
                 setTimeout(() => {
@@ -307,7 +496,8 @@
         const letterText = `My love,\n\nI tried to write you a love letter, but words fell short. So I built you a universe instead.\n\nEvery star you see was once a dark void, until you touched it. You bring light into my life in ways I never thought possible.\n\nThank you for being my endless galaxy.\n\nHappy Birthday.`;
         
         function typeLetter() {
-            const el = document.getElementById('love-letter');
+            const el = document.getElementById('letter-text');
+            const caret = document.getElementById('caret');
             let i = 0;
             const interval = setInterval(() => {
                 if (i < letterText.length) {
@@ -317,6 +507,9 @@
                     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
                 } else {
                     clearInterval(interval);
+                    caret.classList.add('done');
+                    // Finale: golden sparks rain over the letter
+                    setTimeout(startSparkleShower, 500);
                 }
             }, 40);
         }
