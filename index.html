@@ -2,101 +2,290 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#050208">
     <title>For You</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,700;1,400&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
     <style>
-        body, html {
-            margin: 0; padding: 0; width: 100%; min-height: 100%;
-            overflow-x: hidden; /* Allow vertical scrolling, hide horizontal */
-            background: radial-gradient(ellipse at 50% 30%, #100614 0%, #070207 60%, #030104 100%);
-            font-family: 'Cormorant Garamond', serif;
-        }
-        
-        /* Canvas stays fixed in the background */
-        #bg-canvas { 
-            position: fixed; 
-            top: 0; left: 0; 
-            width: 100vw; height: 100vh; 
-            z-index: 1; 
-        }
-        
-        /* UI Layer allows scrolling */
-        #ui-layer {
-            position: relative; /* Changed from fixed so it can grow */
-            z-index: 2;
-            width: 100%; 
-            min-height: 100vh; /* Minimum height is the screen, but can grow */
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-            pointer-events: none; 
-            text-align: center; color: #eadbcc;
-            padding: 40px 0; /* Padding top and bottom so text doesn't hit edges */
-            box-sizing: border-box;
-        }
-        
-        /* Allow the letter box to be interacted with if needed */
-        #phase-3 {
-            pointer-events: auto;
-            width: 90%;
-            max-width: 700px;
-            padding-bottom: 50px; /* Space at the bottom to finish scrolling */
+        :root {
+            --bg-deep: #050208;
+            --ink: #f3e6d8;
+            --ink-soft: rgba(243, 230, 216, 0.72);
+            --ink-dim: rgba(243, 230, 216, 0.45);
+            --gold: #f2c078;
+            --gold-bright: #ffe3b0;
+            --rose: #e0608a;
+            --serif: 'Cormorant Garamond', Georgia, serif;
+            --script: 'Dancing Script', 'Segoe Script', cursive;
+            --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        .hidden { opacity: 0; transition: opacity 2s ease; pointer-events: none !important; }
-        .visible { opacity: 1; }
-        
-        h1 {
-            font-family: 'Dancing Script', cursive; font-size: 4.5rem; margin: 0;
-            text-shadow: 0 0 30px rgba(220, 140, 80, 0.7);
-            background: linear-gradient(to bottom, #f7ead9, #d99b52);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body {
+            margin: 0; padding: 0;
+            overflow-x: clip;
+            background: var(--bg-deep);
+            color: var(--ink);
+            font-family: var(--serif);
         }
-        p {
-            font-size: 1.8rem; margin-top: 20px; letter-spacing: 1px; font-weight: 300;
-            text-shadow: 0 0 15px rgba(240, 220, 205, 0.55); max-width: 80%; line-height: 1.4;
+
+        body {
+            min-height: 100svh;
+            -webkit-font-smoothing: antialiased;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            overscroll-behavior-y: contain;
+            scrollbar-width: none;
         }
-        .tap-hint {
-            position: absolute; bottom: 100px; font-size: 1.4rem; color: rgba(225, 195, 175, 0.7);
-            animation: pulse 2s infinite; font-style: italic;
+        html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+        #scene {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 0;
         }
-        @keyframes pulse { 0% { opacity: 0.4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0.4; transform: scale(1); } }
-        
+
+        #ui-layer {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            pointer-events: none;
+        }
+
+        .phase {
+            transition: opacity 0.9s var(--ease-out), transform 0.9s var(--ease-out), filter 0.9s var(--ease-out), visibility 0s linear 0s;
+        }
+        .phase.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translateY(14px);
+            filter: blur(10px);
+            transition: opacity 0.7s ease, transform 0.7s ease, filter 0.7s ease, visibility 0s linear 0.7s;
+        }
+        .phase.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: none;
+            filter: none;
+        }
+
+        /* Phase 1 and 2 sit over the scene; phase 3 is in the page flow so it can scroll. */
+        #phase-1, #phase-2 {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 32px 24px max(72px, env(safe-area-inset-bottom));
+        }
+        #phase-2 {
+            justify-content: flex-end;
+            padding-bottom: max(15svh, 96px);
+        }
+
+        .kicker {
+            font-family: var(--script);
+            font-size: clamp(1.6rem, 4.5vw, 2.2rem);
+            color: var(--gold);
+            margin: 0 0 8px;
+            text-shadow: 0 0 22px rgba(242, 192, 120, 0.55);
+        }
+
+        .wake-title {
+            font-weight: 300;
+            font-size: clamp(2rem, 6.6vw, 3.6rem);
+            line-height: 1.12;
+            margin: 0;
+            letter-spacing: 0.01em;
+            max-width: 14ch;
+            background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 45%, #d48a6a 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            filter: drop-shadow(0 0 26px rgba(242, 170, 120, 0.35));
+            overflow-wrap: break-word;
+            min-width: 0;
+        }
+        .wake-title.small { font-size: clamp(1.6rem, 5vw, 2.6rem); max-width: 16ch; }
+
+        .sub {
+            margin: 16px 0 0;
+            font-size: clamp(1.05rem, 2.6vw, 1.35rem);
+            font-style: italic;
+            font-weight: 300;
+            color: var(--ink-soft);
+            letter-spacing: 0.02em;
+            max-width: 30ch;
+            line-height: 1.5;
+        }
+
+        .progress {
+            margin-top: 34px;
+            width: min(220px, 55vw);
+        }
+        .progress-track {
+            height: 2px;
+            border-radius: 2px;
+            background: rgba(243, 230, 216, 0.16);
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 100%;
+            transform-origin: 0 50%;
+            transform: scaleX(0);
+            transition: transform 0.28s var(--ease-out);
+            background: linear-gradient(90deg, var(--rose), var(--gold-bright));
+            box-shadow: 0 0 12px rgba(242, 192, 120, 0.8);
+        }
+
+        #phase-3 {
+            position: relative;
+            width: 100%;
+            min-height: 100svh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 56px 20px 72px;
+        }
+
+        .birthday {
+            font-family: var(--script);
+            font-weight: 700;
+            font-size: clamp(2.7rem, 8vw, 4.8rem);
+            line-height: 1.05;
+            margin: 0 0 8px;
+            max-width: 100%;
+            overflow-wrap: break-word;
+            min-width: 0;
+            background: linear-gradient(180deg, #fff3df 0%, var(--gold-bright) 38%, #e89a5e 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            filter: drop-shadow(0 0 30px rgba(242, 160, 110, 0.55));
+            animation: titleGlow 4s ease-in-out infinite alternate;
+        }
+        @keyframes titleGlow {
+            from { filter: drop-shadow(0 0 22px rgba(242, 160, 110, 0.4)); }
+            to   { filter: drop-shadow(0 0 42px rgba(255, 190, 130, 0.75)); }
+        }
+
         .letter-box {
-            background: rgba(8, 3, 6, 0.78); padding: 30px; border-radius: 20px;
-            border: 1px solid rgba(200, 150, 115, 0.2); backdrop-filter: blur(10px);
-            margin-top: 30px; max-width: 600px;
-            box-shadow: 0 0 50px rgba(180, 40, 80, 0.35); /* Glow for the letter */
+            width: min(620px, 100%);
+            margin-top: 26px;
+            padding: clamp(22px, 5vw, 36px);
+            text-align: left;
+            border-radius: 20px;
+            background: rgba(12, 5, 12, 0.5);
+            border: 1px solid rgba(242, 192, 148, 0.18);
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 70px rgba(190, 60, 100, 0.18), inset 0 1px 0 rgba(255, 235, 215, 0.08);
+            -webkit-backdrop-filter: blur(11px);
+            backdrop-filter: blur(11px);
+            pointer-events: auto;
         }
-        
-        /* Typewriter caret */
+
+        #love-letter {
+            margin: 0;
+            font-size: clamp(1.05rem, 2.6vw, 1.3rem);
+            line-height: 1.7;
+            font-weight: 400;
+            color: #efe0d2;
+            letter-spacing: 0.015em;
+            white-space: pre-line;
+            overflow-wrap: break-word;
+            min-width: 0;
+        }
+
         .caret {
-            display: inline-block; width: 2px; height: 1.25em;
-            background: #f2d9b0; margin-left: 2px; vertical-align: text-bottom;
-            animation: caret-blink 0.9s step-end infinite;
+            display: inline-block;
+            width: 2px;
+            height: 1.15em;
+            margin-left: 3px;
+            vertical-align: text-bottom;
+            background: var(--gold-bright);
+            box-shadow: 0 0 10px rgba(255, 210, 150, 0.9);
+            animation: blink 0.9s step-end infinite;
         }
         .caret.done { animation: none; opacity: 0; }
-        @keyframes caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        .tap-hint {
+            margin: 26px 0 0;
+            font-size: 1rem;
+            font-style: italic;
+            color: var(--ink-dim);
+            letter-spacing: 0.03em;
+            transition: opacity 1.4s ease, transform 1.4s ease, visibility 0s linear 0s;
+        }
+        .tap-hint.hidden {
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(8px);
+            transition: opacity 0.6s ease, transform 0.6s ease, visibility 0s linear 0.6s;
+        }
+        .tap-hint.visible { opacity: 1; visibility: visible; transform: none; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .phase, .tap-hint, .progress-fill { transition: none !important; }
+            .birthday { animation: none; }
+            .caret { animation: none; opacity: 0; }
+        }
     </style>
+    <noscript>
+        <style>
+            #scene, #phase-1, #phase-2 { display: none; }
+            #phase-3 { visibility: visible; opacity: 1; transform: none; filter: none; }
+            .caret { display: none; }
+        </style>
+    </noscript>
 </head>
 <body>
-    <canvas id="bg-canvas"></canvas>
-    <div id="ui-layer">
-        <div id="phase-1" class="visible">
-            <p style="font-style: italic;">The universe was asleep...</p>
-            <p style="font-size: 2.5rem; color: #d99a6a;">Touch the screen to wake it up</p>
-            <div class="tap-hint">Drag your finger across the stars</div>
-        </div>
-        
-        <div id="phase-2" class="hidden">
-            <p style="font-size: 2rem; color: #d6a520;">A golden star has ignited.<br>Tap it to claim your gift.</p>
-        </div>
+    <canvas id="scene"></canvas>
 
-        <div id="phase-3" class="hidden">
-            <h1>Happy Birthday</h1>
-            <div class="letter-box">
-                <p id="love-letter" style="font-size: 1.4rem; text-align: left; margin: 0; white-space: pre-line; color: #e6d6ca;"><span id="letter-text"></span><span id="caret" class="caret"></span></p>
+    <div id="ui-layer">
+        <section id="phase-1" class="phase visible">
+            <p class="kicker">For you</p>
+            <h1 class="wake-title">The universe is asleep</h1>
+            <p class="sub">Drag across the dark to wake the stars.</p>
+            <div class="progress" aria-hidden="true">
+                <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
             </div>
-        </div>
+        </section>
+
+        <section id="phase-2" class="phase hidden">
+            <h2 class="wake-title small">A golden star is awake</h2>
+            <p class="sub">Tap it to open your gift.</p>
+        </section>
+
+        <section id="phase-3" class="phase hidden">
+            <h1 class="birthday">Happy Birthday</h1>
+            <div class="letter-box">
+                <p id="love-letter"><span id="letter-text">My love,
+
+I tried to write you a love letter, but words fell short. So I built you a universe instead.
+
+Every star you see was once a dark void, until you touched it. You bring light into my life in ways I never thought possible.
+
+Thank you for being my endless galaxy.
+
+Happy Birthday.</span><span id="caret" class="caret"></span></p>
+            </div>
+            <p id="tap-hint-3" class="tap-hint hidden">tap the sky for more stardust</p>
+        </section>
     </div>
 
     <!-- Three.js & Post Processing Libraries -->
@@ -109,279 +298,623 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 
     <script>
-        // --- SCENE SETUP ---
-        const canvas = document.getElementById('bg-canvas');
-        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.setClearColor(0x070208, 1); // Warm deep-space background
+    (function () {
+        'use strict';
 
-        const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x070208, 0.0015);
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
-        camera.position.z = 300;
+        var phase1 = document.getElementById('phase-1');
+        var phase2 = document.getElementById('phase-2');
+        var phase3 = document.getElementById('phase-3');
+        var progressFill = document.getElementById('progress-fill');
+        var letterEl = document.getElementById('letter-text');
+        var caretEl = document.getElementById('caret');
+        var hint3 = document.getElementById('tap-hint-3');
+        var canvas = document.getElementById('scene');
 
-        // --- BLOOM POST-PROCESSING (THE GRAPHICS BOMB) ---
-        const renderScene = new THREE.RenderPass(scene, camera);
-        const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.1);
-        const composer = new THREE.EffectComposer(renderer);
-        composer.addPass(renderScene);
-        composer.addPass(bloomPass);
+        var LETTER = 'My love,\n\nI tried to write you a love letter, but words fell short. So I built you a universe instead.\n\nEvery star you see was once a dark void, until you touched it. You bring light into my life in ways I never thought possible.\n\nThank you for being my endless galaxy.\n\nHappy Birthday.';
 
-        // --- PARTICLE TEXTURE ---
-        const canvasTex = document.createElement('canvas');
-        canvasTex.width = 64; canvasTex.height = 64;
-        const ctx = canvasTex.getContext('2d');
-        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-        grad.addColorStop(0, 'rgba(240,220,200,1)');
-        grad.addColorStop(0.2, 'rgba(240,220,200,0.7)');
-        grad.addColorStop(0.4, 'rgba(240,220,200,0.3)');
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
-        const particleTexture = new THREE.CanvasTexture(canvasTex);
+        var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        // --- GALAXY CREATION ---
-        const particleCount = 15000;
-        const positions = new Float32Array(particleCount * 3);
-        const colors = new Float32Array(particleCount * 3);
-        const targetHeartPositions = new Float32Array(particleCount * 3);
-        const color = new THREE.Color();
-
-        for (let i = 0; i < particleCount; i++) {
-            // Galaxy Spiral
-            const radius = Math.random() * 400 + 20;
-            const branchAngle = (i % 3) * (Math.PI * 2 / 3);
-            const randomX = (Math.random() - 0.5) * 30 * (radius / 400);
-            const randomY = (Math.random() - 0.5) * 30 * (radius / 400);
-            const randomZ = (Math.random() - 0.5) * 30 * (radius / 400);
-            positions[i*3] = Math.cos(branchAngle + radius*0.01) * radius + randomX;
-            positions[i*3+1] = randomY;
-            positions[i*3+2] = Math.sin(branchAngle + radius*0.01) * radius + randomZ;
-
-            // Colors (Deep Violet to Golden Peach — golden hour nebula)
-            const c = color.lerpColors(new THREE.Color(0x3a1560), new THREE.Color(0xbd7b45), radius / 400);
-            colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
-
-            // Target 3D Heart
-            const t = Math.random() * Math.PI * 2;
-            const x = 16 * Math.pow(Math.sin(t), 3);
-            const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
-            const scale = Math.random() * 8 + 8;
-            targetHeartPositions[i*3] = x * scale;
-            targetHeartPositions[i*3+1] = y * scale;
-            targetHeartPositions[i*3+2] = (Math.random() - 0.5) * 15;
+        function finishWithoutScene() {
+            if (canvas) canvas.style.display = 'none';
+            phase1.classList.remove('visible');
+            phase1.classList.add('hidden');
+            phase2.classList.remove('visible');
+            phase2.classList.add('hidden');
+            letterEl.textContent = LETTER;
+            caretEl.classList.add('done');
+            phase3.classList.remove('hidden');
+            phase3.classList.add('visible');
+            hint3.classList.remove('hidden');
+            hint3.classList.add('visible');
+            window.scrollTo(0, 0);
         }
 
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        // Custom shader: per-star twinkle + soft distance fade (replaces the fog)
-        const galaxyMat = new THREE.ShaderMaterial({
+        function webglAvailable() {
+            try {
+                var c = document.createElement('canvas');
+                return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+            } catch (e) { return false; }
+        }
+
+        if (reduceMotion || typeof THREE === 'undefined' || !webglAvailable()) {
+            finishWithoutScene();
+            return;
+        }
+
+        /* ---------- RENDERER ---------- */
+        var renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+        } catch (err) {
+            finishWithoutScene();
+            return;
+        }
+        var DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+        renderer.setPixelRatio(DPR);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x050208, 1);
+
+        var scene = new THREE.Scene();
+        var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 4000);
+        camera.position.set(0, 0, 420);
+
+        var composer = null;
+        var bloomPass = null;
+        if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
+            composer = new THREE.EffectComposer(renderer);
+            composer.addPass(new THREE.RenderPass(scene, camera));
+            bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.05, 0.55, 0.22);
+            composer.addPass(bloomPass);
+        }
+
+        /* ---------- SHARED DOT TEXTURE ---------- */
+        var dot = (function () {
+            var c = document.createElement('canvas');
+            c.width = 64; c.height = 64;
+            var x = c.getContext('2d');
+            var g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.25, 'rgba(255,246,236,0.75)');
+            g.addColorStop(0.55, 'rgba(255,232,212,0.22)');
+            g.addColorStop(1, 'rgba(255,224,204,0)');
+            x.fillStyle = g;
+            x.fillRect(0, 0, 64, 64);
+            var t = new THREE.CanvasTexture(c);
+            t.minFilter = THREE.LinearFilter;
+            return t;
+        })();
+
+        var tmpColor = new THREE.Color();
+
+        /* ---------- NEBULA BACKDROP (shader plane) ---------- */
+        var nebulaMat = new THREE.ShaderMaterial({
+            uniforms: { uTime: { value: 0 } },
+            depthWrite: false,
+            depthTest: false,
+            vertexShader: [
+                'varying vec2 vUv;',
+                'void main() {',
+                '  vUv = uv;',
+                '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+                '}'
+            ].join('\n'),
+            fragmentShader: [
+                'uniform float uTime;',
+                'varying vec2 vUv;',
+                'float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }',
+                'float noise(vec2 p) {',
+                '  vec2 i = floor(p);',
+                '  vec2 f = fract(p);',
+                '  f = f * f * (3.0 - 2.0 * f);',
+                '  float a = hash(i);',
+                '  float b = hash(i + vec2(1.0, 0.0));',
+                '  float c = hash(i + vec2(0.0, 1.0));',
+                '  float d = hash(i + vec2(1.0, 1.0));',
+                '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
+                '}',
+                'float fbm(vec2 p) {',
+                '  float v = 0.0;',
+                '  float a = 0.55;',
+                '  for (int i = 0; i < 4; i++) {',
+                '    v += a * noise(p);',
+                '    p = p * 2.02 + 17.0;',
+                '    a *= 0.5;',
+                '  }',
+                '  return v;',
+                '}',
+                'void main() {',
+                '  vec2 uv = (vUv - 0.5) * vec2(2.4, 1.5);',
+                '  float t = uTime * 0.02;',
+                '  float n1 = fbm(uv + vec2(t, -t * 0.5));',
+                '  float n2 = fbm(uv * 1.7 + vec2(-t * 1.2, t * 0.7) + n1 * 0.8);',
+                '  float cloud = smoothstep(0.30, 1.05, n1 * 0.65 + n2 * 0.65);',
+                '  vec3 deep = vec3(0.020, 0.008, 0.034);',
+                '  vec3 violet = vec3(0.16, 0.05, 0.24);',
+                '  vec3 rose = vec3(0.48, 0.12, 0.26);',
+                '  vec3 gold = vec3(0.82, 0.50, 0.24);',
+                '  vec3 col = deep;',
+                '  col += violet * smoothstep(0.25, 0.90, n1) * 0.9;',
+                '  col += rose * pow(cloud, 1.6) * 0.85;',
+                '  col += gold * pow(smoothstep(0.55, 1.0, n2), 2.2) * cloud * 0.55;',
+                '  float r = length(vUv - vec2(0.5, 0.45));',
+                '  col *= 1.0 - smoothstep(0.25, 0.95, r) * 0.72;',
+                '  gl_FragColor = vec4(col, 1.0);',
+                '}'
+            ].join('\n')
+        });
+        var nebula = new THREE.Mesh(new THREE.PlaneGeometry(3600, 2200, 1, 1), nebulaMat);
+        nebula.position.z = -900;
+        nebula.renderOrder = -10;
+        scene.add(nebula);
+
+        /* ---------- GALAXY THAT MORPHS INTO A HEART ---------- */
+        var COUNT = window.innerWidth < 700 ? 11000 : 15000;
+        var galaxyData = new Float32Array(COUNT * 3);
+        var heartData = new Float32Array(COUNT * 3);
+        var colorA = new Float32Array(COUNT * 3);
+        var colorB = new Float32Array(COUNT * 3);
+        var phaseData = new Float32Array(COUNT);
+        var sizeData = new Float32Array(COUNT);
+
+        var cCore = new THREE.Color('#ffe0b0');
+        var cArm = new THREE.Color('#e0709a');
+        var cOuter = new THREE.Color('#6b3aa8');
+        var cRose = new THREE.Color('#ff5c8a');
+        var cGold = new THREE.Color('#ffcf8f');
+        var cWhite = new THREE.Color('#fff1e4');
+
+        for (var i = 0; i < COUNT; i++) {
+            var radius = Math.pow(Math.random(), 0.75) * 430 + 16;
+            var branch = (i % 3) * (Math.PI * 2 / 3);
+            var spinA = radius * 0.011;
+            var spread = 14 + radius * 0.09;
+            var gx = Math.cos(branch + spinA) * radius + (Math.random() - 0.5) * spread;
+            var gy = (Math.random() - 0.5) * (18 + radius * 0.05);
+            var gz = Math.sin(branch + spinA) * radius + (Math.random() - 0.5) * spread;
+            galaxyData[i * 3] = gx;
+            galaxyData[i * 3 + 1] = gy;
+            galaxyData[i * 3 + 2] = gz;
+
+            var f = Math.min(radius / 440, 1);
+            tmpColor.copy(cCore).lerp(cArm, Math.min(f * 2.0, 1));
+            if (f > 0.45) tmpColor.lerp(cOuter, (f - 0.45) / 0.55);
+            tmpColor.multiplyScalar(0.75 + Math.random() * 0.5);
+            colorA[i * 3] = tmpColor.r;
+            colorA[i * 3 + 1] = tmpColor.g;
+            colorA[i * 3 + 2] = tmpColor.b;
+
+            var th = Math.random() * Math.PI * 2;
+            var hx = 16 * Math.pow(Math.sin(th), 3);
+            var hy = 13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th);
+            var s = 0.42 + 0.58 * Math.sqrt(Math.random());
+            var k = 4.7 * s;
+            heartData[i * 3] = hx * k;
+            heartData[i * 3 + 1] = hy * k + 10;
+            heartData[i * 3 + 2] = (Math.random() - 0.5) * 22 * (0.35 + 0.65 * s);
+
+            tmpColor.copy(cRose).lerp(cGold, Math.random());
+            if (Math.random() < 0.12) tmpColor.lerp(cWhite, 0.85);
+            tmpColor.multiplyScalar(0.85 + Math.random() * 0.35);
+            colorB[i * 3] = tmpColor.r;
+            colorB[i * 3 + 1] = tmpColor.g;
+            colorB[i * 3 + 2] = tmpColor.b;
+
+            phaseData[i] = Math.random();
+            sizeData[i] = 1.5 + Math.random() * 2.7;
+        }
+
+        var galaxyMat = new THREE.ShaderMaterial({
             uniforms: {
                 uTime: { value: 0 },
-                uTexture: { value: particleTexture }
+                uMorph: { value: 0 },
+                uScale: { value: 210.0 },
+                uPixelRatio: { value: DPR },
+                uTexture: { value: dot }
             },
-            vertexShader: `
-                attribute vec3 color;
-                uniform float uTime;
-                varying vec3 vColor;
-                varying float vTwinkle;
-                void main() {
-                    vColor = color;
-                    // Each star twinkles on its own rhythm
-                    float phase = position.x * 0.7 + position.y * 1.1 + position.z * 0.5;
-                    vTwinkle = 0.6 + 0.4 * sin(uTime * 2.0 + phase);
-                    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-                    gl_PointSize = 3.0 * (320.0 / -mvPosition.z);
-                    // Soft distance fade, mimicking the old FogExp2
-                    float depth = -mvPosition.z;
-                    float fogF = 1.0 - exp(-0.00000225 * depth * depth);
-                    vColor *= (1.0 - fogF);
-                    gl_Position = projectionMatrix * mvPosition;
-                }
-            `,
-            fragmentShader: `
-                uniform sampler2D uTexture;
-                varying vec3 vColor;
-                varying float vTwinkle;
-                void main() {
-                    vec4 tex = texture2D(uTexture, gl_PointCoord);
-                    gl_FragColor = vec4(vColor * tex.rgb * vTwinkle, 1.0);
-                }
-            `,
+            vertexShader: [
+                'attribute vec3 aHeart;',
+                'attribute vec3 aColorA;',
+                'attribute vec3 aColorB;',
+                'attribute float aPhase;',
+                'attribute float aSize;',
+                'uniform float uTime;',
+                'uniform float uMorph;',
+                'uniform float uScale;',
+                'uniform float uPixelRatio;',
+                'varying vec3 vColor;',
+                'void main() {',
+                '  float p = clamp((uMorph - aPhase * 0.35) / 0.65, 0.0, 1.0);',
+                '  p = p * p * (3.0 - 2.0 * p);',
+                '  vec3 pos = mix(position, aHeart, p);',
+                '  float arc = sin(p * 3.14159265);',
+                '  float ang = arc * (0.5 + aPhase * 1.1);',
+                '  float cs = cos(ang);',
+                '  float sn = sin(ang);',
+                '  pos.xz = mat2(cs, -sn, sn, cs) * pos.xz;',
+                '  pos.y += arc * (aPhase - 0.5) * 34.0;',
+                '  vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);',
+                '  float twG = 0.55 + 0.45 * sin(uTime * 1.5 + aPhase * 43.0);',
+                '  float twH = 0.62 + 0.38 * sin(uTime * 3.4 + aPhase * 91.0);',
+                '  float tw = mix(twG, twH, p);',
+                '  vColor = mix(aColorA, aColorB, p) * tw;',
+                '  float depth = max(-mvPosition.z, 0.0);',
+                '  vColor *= exp(-depth * 0.0009);',
+                '  vColor *= smoothstep(25.0, 110.0, depth);',
+                '  gl_PointSize = min(aSize * uPixelRatio * uScale / max(depth, 1.0), 22.0 * uPixelRatio);',
+                '  gl_Position = projectionMatrix * mvPosition;',
+                '}'
+            ].join('\n'),
+            fragmentShader: [
+                'uniform sampler2D uTexture;',
+                'varying vec3 vColor;',
+                'void main() {',
+                '  vec4 tex = texture2D(uTexture, gl_PointCoord);',
+                '  if (tex.a < 0.01) discard;',
+                '  gl_FragColor = vec4(vColor * tex.rgb, tex.a);',
+                '}'
+            ].join('\n'),
             transparent: true,
             blending: THREE.AdditiveBlending,
-            depthWrite: false
+            depthWrite: false,
+            depthTest: false
         });
-        const galaxy = new THREE.Points(geometry, galaxyMat);
+
+        var galaxyGeo = new THREE.BufferGeometry();
+        galaxyGeo.setAttribute('position', new THREE.BufferAttribute(galaxyData, 3));
+        galaxyGeo.setAttribute('aHeart', new THREE.BufferAttribute(heartData, 3));
+        galaxyGeo.setAttribute('aColorA', new THREE.BufferAttribute(colorA, 3));
+        galaxyGeo.setAttribute('aColorB', new THREE.BufferAttribute(colorB, 3));
+        galaxyGeo.setAttribute('aPhase', new THREE.BufferAttribute(phaseData, 1));
+        galaxyGeo.setAttribute('aSize', new THREE.BufferAttribute(sizeData, 1));
+        var galaxy = new THREE.Points(galaxyGeo, galaxyMat);
+        galaxy.frustumCulled = false;
         scene.add(galaxy);
 
-        // --- THE GOLDEN STAR ---
-        const starGeo = new THREE.SphereGeometry(10, 32, 32);
-        const starMat = new THREE.MeshBasicMaterial({ color: 0xd4a017 });
-        const goldenStar = new THREE.Mesh(starGeo, starMat);
-        goldenStar.position.set(0, 0, 0);
-        goldenStar.visible = false;
-        scene.add(goldenStar);
+        /* ---------- GOLDEN STAR ---------- */
+        var starGroup = new THREE.Group();
+        starGroup.visible = false;
+        var starCore = new THREE.Mesh(
+            new THREE.SphereGeometry(9, 32, 32),
+            new THREE.MeshBasicMaterial({ color: 0xffe2a8 })
+        );
+        starGroup.add(starCore);
 
-        // --- INTERACTIVE STARDUST TRAIL ---
-        const trailParticles = 500;
-        const trailGeo = new THREE.BufferGeometry();
-        const trailPos = new Float32Array(trailParticles * 3);
-        const trailColors = new Float32Array(trailParticles * 3);
-        for(let i=0; i<trailParticles; i++) { trailPos[i*3+2] = 1000; } // Hide initially
-        trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
-        trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
-        const trailMat = new THREE.PointsMaterial({ size: 5, map: particleTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        const trail = new THREE.Points(trailGeo, trailMat);
-        scene.add(trail);
-        let trailIdx = 0;
+        var haloTex = (function () {
+            var c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            var x = c.getContext('2d');
+            var g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+            g.addColorStop(0, 'rgba(255,225,170,0.95)');
+            g.addColorStop(0.25, 'rgba(255,190,110,0.45)');
+            g.addColorStop(0.6, 'rgba(255,140,90,0.12)');
+            g.addColorStop(1, 'rgba(255,120,80,0)');
+            x.fillStyle = g;
+            x.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(c);
+        })();
+        var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: haloTex,
+            color: 0xffd9a0,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            depthTest: false
+        }));
+        halo.scale.set(150, 150, 1);
+        starGroup.add(halo);
+        scene.add(starGroup);
 
-        // --- GOLDEN IGNITE BURST (when the golden star wakes up) ---
-        const burstCount = 300;
-        const burstGeo = new THREE.BufferGeometry();
-        const burstPos = new Float32Array(burstCount * 3);
-        const burstVel = new Float32Array(burstCount * 3);
-        const burstCol = new Float32Array(burstCount * 3);
-        const burstBase = new Float32Array(burstCount * 3);
-        for (let i = 0; i < burstCount; i++) {
-            burstPos[i*3+2] = 1000; // Hidden initially
-            const c = new THREE.Color(0xd4a017).lerp(new THREE.Color(0xffc9a8), Math.random());
-            burstBase[i*3] = c.r; burstBase[i*3+1] = c.g; burstBase[i*3+2] = c.b;
+        /* ---------- GOLDEN BURST ---------- */
+        var BURST_COUNT = 420;
+        var BURST_LIFE = 2.4;
+        var burstGeo = new THREE.BufferGeometry();
+        var burstPos = new Float32Array(BURST_COUNT * 3);
+        var burstCol = new Float32Array(BURST_COUNT * 3);
+        var burstVel = new Float32Array(BURST_COUNT * 3);
+        var burstBase = new Float32Array(BURST_COUNT * 3);
+        var cBurstA = new THREE.Color('#ffd27a');
+        var cBurstB = new THREE.Color('#fff2e0');
+        for (var b = 0; b < BURST_COUNT; b++) {
+            burstPos[b * 3 + 2] = 2000;
+            tmpColor.copy(cBurstA).lerp(cBurstB, Math.random());
+            burstBase[b * 3] = tmpColor.r;
+            burstBase[b * 3 + 1] = tmpColor.g;
+            burstBase[b * 3 + 2] = tmpColor.b;
         }
         burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
         burstGeo.setAttribute('color', new THREE.BufferAttribute(burstCol, 3));
-        const burstMat = new THREE.PointsMaterial({ size: 5, map: particleTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        const burst = new THREE.Points(burstGeo, burstMat);
+        var burst = new THREE.Points(burstGeo, new THREE.PointsMaterial({
+            size: 4.5, map: dot, vertexColors: true, transparent: true,
+            blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false
+        }));
+        burst.frustumCulled = false;
         burst.visible = false;
         scene.add(burst);
-        let burstActive = false;
-        let burstAge = 0;
-        const burstLifetime = 2.2;
+        var burstAge = -1;
 
-        function igniteStarBurst() {
-            burstActive = true;
+        function igniteBurst() {
             burstAge = 0;
             burst.visible = true;
-            for (let i = 0; i < burstCount; i++) {
-                burstPos[i*3] = 0; burstPos[i*3+1] = 0; burstPos[i*3+2] = 0;
-                const theta = Math.random() * Math.PI * 2;
-                const phi = Math.acos(2 * Math.random() - 1);
-                const speed = 20 + Math.random() * 70;
-                burstVel[i*3] = Math.sin(phi) * Math.cos(theta) * speed;
-                burstVel[i*3+1] = Math.sin(phi) * Math.sin(theta) * speed;
-                burstVel[i*3+2] = Math.cos(phi) * speed;
-                burstCol[i*3] = burstBase[i*3]; burstCol[i*3+1] = burstBase[i*3+1]; burstCol[i*3+2] = burstBase[i*3+2];
+            for (var j = 0; j < BURST_COUNT; j++) {
+                burstPos[j * 3] = 0;
+                burstPos[j * 3 + 1] = 0;
+                burstPos[j * 3 + 2] = 0;
+                var theta = Math.random() * Math.PI * 2;
+                var phi = Math.acos(2 * Math.random() - 1);
+                var speed = 24 + Math.random() * 80;
+                burstVel[j * 3] = Math.sin(phi) * Math.cos(theta) * speed;
+                burstVel[j * 3 + 1] = Math.sin(phi) * Math.sin(theta) * speed;
+                burstVel[j * 3 + 2] = Math.cos(phi) * speed;
+                burstCol[j * 3] = burstBase[j * 3];
+                burstCol[j * 3 + 1] = burstBase[j * 3 + 1];
+                burstCol[j * 3 + 2] = burstBase[j * 3 + 2];
             }
             burstGeo.attributes.position.needsUpdate = true;
             burstGeo.attributes.color.needsUpdate = true;
         }
 
-        // --- FINALE SPARKLE SHOWER (golden sparks rain after the letter) ---
-        const showerCount = 400;
-        const showerGeo = new THREE.BufferGeometry();
-        const showerPos = new Float32Array(showerCount * 3);
-        const showerVel = new Float32Array(showerCount * 3);
-        const showerCol = new Float32Array(showerCount * 3);
-        const showerBase = new Float32Array(showerCount * 3);
-        const showerLife = new Float32Array(showerCount);
-        for (let i = 0; i < showerCount; i++) {
-            showerPos[i*3+2] = 1000;
-            showerLife[i] = 0;
-            const c = new THREE.Color(0xd4a017).lerp(new THREE.Color(0xffc9a8), Math.random());
-            showerBase[i*3] = c.r; showerBase[i*3+1] = c.g; showerBase[i*3+2] = c.b;
+        /* ---------- SPARKLE SHOWER ---------- */
+        var SHOWER_COUNT = 320;
+        var showerGeo = new THREE.BufferGeometry();
+        var showerPos = new Float32Array(SHOWER_COUNT * 3);
+        var showerCol = new Float32Array(SHOWER_COUNT * 3);
+        var showerVel = new Float32Array(SHOWER_COUNT * 3);
+        var showerBase = new Float32Array(SHOWER_COUNT * 3);
+        var showerLife = new Float32Array(SHOWER_COUNT);
+        for (var sh = 0; sh < SHOWER_COUNT; sh++) {
+            showerPos[sh * 3 + 2] = 2000;
+            showerLife[sh] = 0;
+            tmpColor.copy(cBurstA).lerp(new THREE.Color('#ffc9a8'), Math.random());
+            showerBase[sh * 3] = tmpColor.r;
+            showerBase[sh * 3 + 1] = tmpColor.g;
+            showerBase[sh * 3 + 2] = tmpColor.b;
         }
         showerGeo.setAttribute('position', new THREE.BufferAttribute(showerPos, 3));
         showerGeo.setAttribute('color', new THREE.BufferAttribute(showerCol, 3));
-        const showerMat = new THREE.PointsMaterial({ size: 4, map: particleTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        const shower = new THREE.Points(showerGeo, showerMat);
+        var shower = new THREE.Points(showerGeo, new THREE.PointsMaterial({
+            size: 4, map: dot, vertexColors: true, transparent: true,
+            blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false
+        }));
+        shower.frustumCulled = false;
         shower.visible = false;
         scene.add(shower);
-        let showerActive = false;
+        var showerActive = false;
 
         function startSparkleShower() {
             showerActive = true;
             shower.visible = true;
-            for (let i = 0; i < showerCount; i++) {
-                const angle = Math.random() * Math.PI * 2;
-                const dist = 30 + Math.random() * 190;
-                showerPos[i*3] = Math.cos(angle) * dist;
-                showerPos[i*3+1] = 230 + Math.random() * 120;
-                showerPos[i*3+2] = (Math.random() - 0.5) * 120;
-                showerVel[i*3] = (Math.random() - 0.5) * 30;
-                showerVel[i*3+1] = -(25 + Math.random() * 55);
-                showerVel[i*3+2] = (Math.random() - 0.5) * 10;
-                showerLife[i] = 2.5 + Math.random() * 2.5;
-                showerCol[i*3] = showerBase[i*3]; showerCol[i*3+1] = showerBase[i*3+1]; showerCol[i*3+2] = showerBase[i*3+2];
+            var halfH = Math.tan(camera.fov * Math.PI / 360) * 222;
+            var halfW = halfH * camera.aspect;
+            for (var q = 0; q < SHOWER_COUNT; q++) {
+                var angle = Math.random() * Math.PI * 2;
+                var dist = 30 + Math.random() * halfW * 1.5;
+                showerPos[q * 3] = Math.cos(angle) * dist;
+                showerPos[q * 3 + 1] = halfH + 20 + Math.random() * halfH * 0.7;
+                showerPos[q * 3 + 2] = (Math.random() - 0.5) * 110;
+                showerVel[q * 3] = (Math.random() - 0.5) * 22;
+                showerVel[q * 3 + 1] = -(26 + Math.random() * 52);
+                showerVel[q * 3 + 2] = (Math.random() - 0.5) * 8;
+                showerLife[q] = 3.0 + Math.random() * 2.4;
+                showerCol[q * 3] = showerBase[q * 3];
+                showerCol[q * 3 + 1] = showerBase[q * 3 + 1];
+                showerCol[q * 3 + 2] = showerBase[q * 3 + 2];
             }
             showerGeo.attributes.position.needsUpdate = true;
             showerGeo.attributes.color.needsUpdate = true;
         }
 
-        // --- STATE MACHINE ---
-        let phase = 1;
-        let touchCount = 0;
-        let isMorphing = false;
-        let morphProgress = 0;
-        let clock = new THREE.Clock();
+        /* ---------- STARDUST TRAIL ---------- */
+        var TRAIL_COUNT = 420;
+        var trailGeo = new THREE.BufferGeometry();
+        var trailPos = new Float32Array(TRAIL_COUNT * 3);
+        var trailCol = new Float32Array(TRAIL_COUNT * 3);
+        for (var tr = 0; tr < TRAIL_COUNT; tr++) { trailPos[tr * 3 + 2] = 2000; }
+        trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+        trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+        var trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
+            size: 4.5, map: dot, vertexColors: true, transparent: true,
+            blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false
+        }));
+        trail.frustumCulled = false;
+        scene.add(trail);
+        var trailIdx = 0;
+        var trailDirty = false;
 
-        // --- ANIMATION LOOP ---
+        function spawnTrail(x, y, z) {
+            for (var m = 0; m < 3; m++) {
+                trailPos[trailIdx * 3] = x + (Math.random() - 0.5) * 12;
+                trailPos[trailIdx * 3 + 1] = y + (Math.random() - 0.5) * 12;
+                trailPos[trailIdx * 3 + 2] = z + (Math.random() - 0.5) * 6;
+                tmpColor.copy(cBurstA).lerp(cBurstB, Math.random());
+                trailCol[trailIdx * 3] = tmpColor.r;
+                trailCol[trailIdx * 3 + 1] = tmpColor.g;
+                trailCol[trailIdx * 3 + 2] = tmpColor.b;
+                trailIdx = (trailIdx + 1) % TRAIL_COUNT;
+            }
+            trailGeo.attributes.position.needsUpdate = true;
+            trailGeo.attributes.color.needsUpdate = true;
+            trailDirty = true;
+        }
+
+        /* ---------- POINTER TO WORLD ---------- */
+        var rayVec = new THREE.Vector3();
+        function pointerToWorld(x, y) {
+            rayVec.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1, 0.5);
+            rayVec.unproject(camera);
+            var dir = rayVec.sub(camera.position).normalize();
+            var dist = -camera.position.z / dir.z;
+            return camera.position.clone().add(dir.multiplyScalar(dist));
+        }
+
+        /* ---------- STATE ---------- */
+        var phase = 1;
+        var stamps = 0;
+        var NEED = 15;
+        var lastStampX = null;
+        var lastStampY = null;
+        var lastPhaseChange = performance.now();
+        var time = 0;
+        var morph = 0;
+        var popScale = 0.001;
+        var spin = 0;
+
+        function addStamp(x, y) {
+            if (phase !== 1) return;
+            if (lastStampX !== null) {
+                var dx = x - lastStampX;
+                var dy = y - lastStampY;
+                if (dx * dx + dy * dy < 42 * 42) return;
+            }
+            lastStampX = x;
+            lastStampY = y;
+            stamps++;
+            progressFill.style.transform = 'scaleX(' + Math.min(stamps / NEED, 1).toFixed(4) + ')';
+            if (stamps >= NEED) wakeUniverse();
+        }
+
+        function wakeUniverse() {
+            if (phase !== 1) return;
+            phase = 2;
+            lastPhaseChange = performance.now();
+            starGroup.visible = true;
+            popScale = 0.001;
+            starGroup.scale.setScalar(0.001);
+            igniteBurst();
+            phase1.classList.remove('visible');
+            phase1.classList.add('hidden');
+            setTimeout(function () {
+                phase2.classList.remove('hidden');
+                phase2.classList.add('visible');
+            }, 700);
+        }
+
+        function openGift() {
+            if (phase !== 2) return;
+            phase = 3;
+            lastPhaseChange = performance.now();
+            phase2.classList.remove('visible');
+            phase2.classList.add('hidden');
+            setTimeout(function () {
+                phase3.classList.remove('hidden');
+                phase3.classList.add('visible');
+                window.scrollTo({ top: 0, behavior: 'auto' });
+                typeLetter();
+            }, 950);
+        }
+
+        /* ---------- TYPEWRITER ---------- */
+        function typeLetter() {
+            letterEl.textContent = '';
+            caretEl.classList.remove('done');
+            var i = 0;
+            var timer = setInterval(function () {
+                if (i < LETTER.length) {
+                    letterEl.textContent += LETTER.charAt(i);
+                    i++;
+                    if (document.documentElement.scrollHeight > window.innerHeight + 8) {
+                        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+                    }
+                } else {
+                    clearInterval(timer);
+                    caretEl.classList.add('done');
+                    setTimeout(function () {
+                        startSparkleShower();
+                        hint3.classList.remove('hidden');
+                        hint3.classList.add('visible');
+                    }, 500);
+                }
+            }, 36);
+        }
+
+        /* ---------- ANIMATION LOOP ---------- */
+        var clock = new THREE.Clock();
+
         function animate() {
-            const t = clock.getElapsedTime();
-            const delta = clock.getDelta();
+            requestAnimationFrame(animate);
+            var delta = Math.min(clock.getDelta(), 0.05);
+            time += delta;
 
-            // Twinkle the stars & drift the camera so the universe feels alive
-            galaxyMat.uniforms.uTime.value = t;
-            if (phase === 3) {
-                // Slow cinematic push toward the heart
-                camera.position.z += (215 - camera.position.z) * 0.008;
-                camera.position.x += (0 - camera.position.x) * 0.02;
-                camera.position.y += (0 - camera.position.y) * 0.02;
+            galaxyMat.uniforms.uTime.value = time;
+            nebulaMat.uniforms.uTime.value = time;
+
+            var damp = function (rate) { return Math.min(1, delta * rate); };
+
+            if (phase < 3) {
+                spin += delta * 0.035;
+                camera.position.x += (Math.sin(time * 0.12) * 40 - camera.position.x) * damp(1.5);
+                camera.position.y += (Math.cos(time * 0.09) * 26 - camera.position.y) * damp(1.5);
+                camera.position.z += (300 - camera.position.z) * damp(1.2);
             } else {
-                // Gentle drift while exploring the galaxy
-                camera.position.x = Math.sin(t * 0.12) * 45;
-                camera.position.y = Math.cos(t * 0.09) * 35;
-                camera.position.z = 300;
+                spin += (Math.sin(time * 0.5) * 0.22 - spin) * damp(1.2);
+                camera.position.x += (0 - camera.position.x) * damp(1.5);
+                camera.position.y += (0 - camera.position.y) * damp(1.5);
+                camera.position.z += (222 - camera.position.z) * damp(1.0);
             }
             camera.lookAt(0, 0, 0);
+            galaxy.rotation.y = spin;
 
-            // Golden ignite burst (expands & fades over ~2s)
-            if (burstActive) {
+            if (phase === 1) {
+                starGroup.visible = false;
+            } else if (phase === 2) {
+                popScale += (1 - popScale) * damp(2.4);
+                var pulse = 1 + Math.sin(time * 2.6) * 0.1;
+                starGroup.scale.setScalar(Math.max(0.001, popScale * pulse));
+                halo.material.opacity = 0.78 + Math.sin(time * 2.6) * 0.18;
+                starCore.rotation.y = time * 0.4;
+            } else {
+                morph += delta * 0.34;
+                if (morph > 1) morph = 1;
+                popScale += (0 - popScale) * damp(4);
+                if (popScale < 0.02) {
+                    starGroup.visible = false;
+                } else {
+                    starGroup.scale.setScalar(popScale);
+                }
+                var beat = Math.pow(Math.max(0, Math.sin(time * 2.4)), 3) * 0.035;
+                galaxy.scale.setScalar(1 + beat);
+            }
+            galaxyMat.uniforms.uMorph.value = morph;
+
+            // Burst
+            if (burstAge >= 0) {
                 burstAge += delta;
-                burstMat.opacity = Math.max(0, 1 - burstAge / burstLifetime);
-                for (let i = 0; i < burstCount; i++) {
-                    burstPos[i*3] += burstVel[i*3] * delta;
-                    burstPos[i*3+1] += burstVel[i*3+1] * delta;
-                    burstPos[i*3+2] += burstVel[i*3+2] * delta;
-                    const k = Math.max(0, 1 - burstAge / burstLifetime);
-                    burstCol[i*3] = burstBase[i*3] * k;
-                    burstCol[i*3+1] = burstBase[i*3+1] * k;
-                    burstCol[i*3+2] = burstBase[i*3+2] * k;
+                var bk = Math.max(0, 1 - burstAge / BURST_LIFE);
+                var drag = Math.exp(-delta * 1.1);
+                for (var i = 0; i < BURST_COUNT; i++) {
+                    burstPos[i * 3] += burstVel[i * 3] * delta;
+                    burstPos[i * 3 + 1] += burstVel[i * 3 + 1] * delta;
+                    burstPos[i * 3 + 2] += burstVel[i * 3 + 2] * delta;
+                    burstVel[i * 3] *= drag;
+                    burstVel[i * 3 + 1] *= drag;
+                    burstVel[i * 3 + 2] *= drag;
+                    burstCol[i * 3] = burstBase[i * 3] * bk;
+                    burstCol[i * 3 + 1] = burstBase[i * 3 + 1] * bk;
+                    burstCol[i * 3 + 2] = burstBase[i * 3 + 2] * bk;
                 }
                 burstGeo.attributes.position.needsUpdate = true;
                 burstGeo.attributes.color.needsUpdate = true;
-                if (burstAge >= burstLifetime) {
-                    burstActive = false;
+                if (burstAge >= BURST_LIFE) {
+                    burstAge = -1;
                     burst.visible = false;
                 }
             }
 
-            // Finale: golden sparks raining over the letter
+            // Shower
             if (showerActive) {
-                let alive = 0;
-                for (let i = 0; i < showerCount; i++) {
-                    if (showerLife[i] <= 0) continue;
+                var alive = 0;
+                for (var j = 0; j < SHOWER_COUNT; j++) {
+                    if (showerLife[j] <= 0) continue;
                     alive++;
-                    showerLife[i] -= delta;
-                    showerVel[i*3] += Math.sin(t * 1.8 + i) * 14 * delta;
-                    showerPos[i*3] += showerVel[i*3] * delta;
-                    showerPos[i*3+1] += showerVel[i*3+1] * delta;
-                    showerPos[i*3+2] += showerVel[i*3+2] * delta;
-                    const k = Math.max(0, Math.min(1, showerLife[i] / 1.2));
-                    showerCol[i*3] = showerBase[i*3] * k;
-                    showerCol[i*3+1] = showerBase[i*3+1] * k;
-                    showerCol[i*3+2] = showerBase[i*3+2] * k;
-                    if (showerPos[i*3+1] < -280 || showerLife[i] <= 0) showerLife[i] = 0;
+                    showerLife[j] -= delta;
+                    showerVel[j * 3] += Math.sin(time * 1.8 + j) * 14 * delta;
+                    showerPos[j * 3] += showerVel[j * 3] * delta;
+                    showerPos[j * 3 + 1] += showerVel[j * 3 + 1] * delta;
+                    showerPos[j * 3 + 2] += showerVel[j * 3 + 2] * delta;
+                    var k = Math.max(0, Math.min(1, showerLife[j] / 1.4));
+                    showerCol[j * 3] = showerBase[j * 3] * k;
+                    showerCol[j * 3 + 1] = showerBase[j * 3 + 1] * k;
+                    showerCol[j * 3 + 2] = showerBase[j * 3 + 2] * k;
+                    if (showerPos[j * 3 + 1] < -260) showerLife[j] = 0;
                 }
                 showerGeo.attributes.position.needsUpdate = true;
                 showerGeo.attributes.color.needsUpdate = true;
@@ -391,136 +924,57 @@
                 }
             }
 
-            if (phase === 1) {
-                galaxy.rotation.y = t * 0.02;
-            } else if (phase === 2) {
-                galaxy.rotation.y = t * 0.02;
-                goldenStar.visible = true;
-                goldenStar.scale.setScalar(1 + Math.sin(t * 3) * 0.2); // Pulsing star
-            } else if (phase === 3) {
-                goldenStar.visible = false;
-                if (isMorphing && morphProgress < 1) {
-                    morphProgress += delta * 0.4;
-                    if (morphProgress > 1) morphProgress = 1;
-                    
-                    const posAttr = geometry.attributes.position;
-                    const colAttr = geometry.attributes.color;
-                    const heartColor = new THREE.Color(0xae2648);
-                    const sparkColor = new THREE.Color(0xffc9a8);
-
-                    for (let i = 0; i < particleCount; i++) {
-                        posAttr.array[i*3] += (targetHeartPositions[i*3] - posAttr.array[i*3]) * 0.05;
-                        posAttr.array[i*3+1] += (targetHeartPositions[i*3+1] - posAttr.array[i*3+1]) * 0.05;
-                        posAttr.array[i*3+2] += (targetHeartPositions[i*3+2] - posAttr.array[i*3+2]) * 0.05;
-                        
-                        // Shift color to Red/White
-                        const c = color.lerpColors(sparkColor, heartColor, Math.random());
-                        colAttr.array[i*3] = c.r; colAttr.array[i*3+1] = c.g; colAttr.array[i*3+2] = c.b;
-                    }
-                    posAttr.needsUpdate = true;
-                    colAttr.needsUpdate = true;
-                    bloomPass.strength = 1.5 + Math.sin(t * 2) * 0.5; // Beating heart glow
+            // Trail fade
+            if (trailDirty) {
+                var decay = Math.pow(0.92, delta * 60);
+                var lit = false;
+                for (var tI = 0; tI < TRAIL_COUNT * 3; tI++) {
+                    trailCol[tI] *= decay;
+                    if (trailCol[tI] > 0.004) lit = true;
                 }
-                galaxy.rotation.y = t * 0.1; // Faster rotation
+                trailGeo.attributes.color.needsUpdate = true;
+                if (!lit) trailDirty = false;
             }
 
-            composer.render();
-            requestAnimationFrame(animate);
+            if (composer) composer.render();
+            else renderer.render(scene, camera);
         }
         animate();
 
-        // --- INTERACTION LOGIC ---
-        function handleTouch(x, y) {
-            // Convert 2D touch to 3D world space roughly
-            const vec = new THREE.Vector3((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1, 0.5);
-            vec.unproject(camera);
-            const dir = vec.sub(camera.position).normalize();
-            const distance = -camera.position.z / dir.z;
-            const pos = camera.position.clone().add(dir.multiplyScalar(distance));
-
-            // Spawn trail particles
-            for(let i=0; i<5; i++) {
-                trailPos[trailIdx*3] = pos.x + (Math.random()-0.5)*10;
-                trailPos[trailIdx*3+1] = pos.y + (Math.random()-0.5)*10;
-                trailPos[trailIdx*3+2] = pos.z + (Math.random()-0.5)*10;
-                
-                const c = new THREE.Color(0xd4a017).lerp(new THREE.Color(0xf2e3d0), Math.random());
-                trailColors[trailIdx*3] = c.r; trailColors[trailIdx*3+1] = c.g; trailColors[trailIdx*3+2] = c.b;
-                trailIdx = (trailIdx + 1) % trailParticles;
+        /* ---------- INPUT ---------- */
+        window.addEventListener('pointermove', function (e) {
+            if (phase < 3) {
+                var p = pointerToWorld(e.clientX, e.clientY);
+                spawnTrail(p.x, p.y, p.z);
+                addStamp(e.clientX, e.clientY);
             }
-            trailGeo.attributes.position.needsUpdate = true;
-            trailGeo.attributes.color.needsUpdate = true;
-
-            touchCount++;
-            if (touchCount > 15 && phase === 1) {
-                phase = 2;
-                igniteStarBurst();
-                document.getElementById('phase-1').classList.remove('visible');
-                document.getElementById('phase-1').classList.add('hidden');
-                setTimeout(() => {
-                    document.getElementById('phase-2').classList.remove('hidden');
-                    document.getElementById('phase-2').classList.add('visible');
-                }, 1000);
-            }
-        }
-
-        // Listeners - Modified for Scroll Support
-        window.addEventListener('mousemove', (e) => {
-            if (phase < 3) handleTouch(e.clientX, e.clientY);
         });
 
-        window.addEventListener('touchmove', (e) => {
-            // ONLY prevent scrolling (drawing stardust) if we are in Phase 1 or 2
-            if (phase < 3) {
-                e.preventDefault(); 
-                handleTouch(e.touches[0].clientX, e.touches[0].clientY);
-            }
-            // If phase === 3, do not preventDefault. This allows natural scrolling!
+        window.addEventListener('pointerdown', function (e) {
+            if (phase < 3) addStamp(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('touchmove', function (e) {
+            if (phase < 3) e.preventDefault();
         }, { passive: false });
 
-        window.addEventListener('click', (e) => {
-            if (phase === 2) {
-                // Tap the star
-                phase = 3;
-                isMorphing = true;
-                document.getElementById('phase-2').classList.add('hidden');
-                setTimeout(() => {
-                    document.getElementById('phase-3').classList.remove('hidden');
-                    document.getElementById('phase-3').classList.add('visible');
-                    typeLetter();
-                }, 2000);
+        window.addEventListener('click', function () {
+            var now = performance.now();
+            if (phase === 2 && now - lastPhaseChange > 450) {
+                openGift();
+            } else if (phase === 3 && morph > 0.7) {
+                startSparkleShower();
             }
         });
 
-        // --- TYPEWRITER EFFECT ---
-        const letterText = `My love,\n\nI tried to write you a love letter, but words fell short. So I built you a universe instead.\n\nEvery star you see was once a dark void, until you touched it. You bring light into my life in ways I never thought possible.\n\nThank you for being my endless galaxy.\n\nHappy Birthday.`;
-        
-        function typeLetter() {
-            const el = document.getElementById('letter-text');
-            const caret = document.getElementById('caret');
-            let i = 0;
-            const interval = setInterval(() => {
-                if (i < letterText.length) {
-                    el.textContent += letterText.charAt(i);
-                    i++;
-                    // Auto-scroll to bottom as it types
-                    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-                } else {
-                    clearInterval(interval);
-                    caret.classList.add('done');
-                    // Finale: golden sparks rain over the letter
-                    setTimeout(startSparkleShower, 500);
-                }
-            }, 40);
-        }
-
-        // Resize
-        window.addEventListener('resize', () => {
+        /* ---------- RESIZE ---------- */
+        window.addEventListener('resize', function () {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
-            composer.setSize(window.innerWidth, window.innerHeight);
+            if (composer) composer.setSize(window.innerWidth, window.innerHeight);
         });
+    })();
     </script>
 </body>
 </html>
